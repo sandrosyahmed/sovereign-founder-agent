@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sovereign Founder Agent — Zero-Credit Control Center</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3; }
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px; }
+      header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; border-bottom: 1px solid #21262d; padding-bottom: 18px; }
+      h1 { margin: 0; font-size: 24px; }
+      .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #30363d; background: #161b22; }
+      .pill.ok { color: #3fb950; border-color: #238636; }
+      .pill.warn { color: #e3b341; border-color: #9e6a03; }
+      .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 18px; background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 14px; }
+      label { display: block; font-size: 11px; color: #8b949e; margin-bottom: 5px; }
+      input, select, textarea { width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 9px 11px; font-size: 13px; }
+      button { background: #238636; color: #fff; border: 1px solid #2ea043; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+      button.sec { background: #161b22; border-color: #30363d; color: #e6edf3; }
+      button.sec:hover { border-color: #58a6ff; }
+      button.danger { background: #8b1d24; border-color: #da3633; }
+      .prompt-row { display: flex; gap: 10px; margin-top: 14px; }
+      .feed { margin-top: 20px; display: grid; gap: 10px; }
+      .ev { background: #161b22; border: 1px solid #21262d; border-left: 4px solid #30363d; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
+      .ev.thought { border-left-color: #8957e5; }
+      .ev.tool { border-left-color: #58a6ff; }
+      .ev.gate { border-left-color: #e3b341; background: #1c1910; }
+      .ev.final { border-left-color: #3fb950; background: #0f1d15; }
+      .ev-tag { font-size: 11px; color: #8b949e; text-transform: uppercase; margin-bottom: 4px; }
+      .gate-box { margin-top: 18px; background: #1c1910; border: 1px solid #9e6a03; border-radius: 12px; padding: 16px; }
+      .gate-opts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+      pre { margin: 8px 0 0; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; color: #c9d1d9; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>Sovereign Founder Agent</h1>
+          <div style="font-size: 13px; color: #8b949e; margin-top: 4px;">Zero-Credit Local Engineering &amp; Business Co-Founder (Human-in-the-Loop)</div>
+        </div>
+        <div id="healthPill" class="pill">Checking local Ollama...</div>
+      </header>
+
+      <div class="controls">
+        <div>
+          <label for="mode">Agent Mode</label>
+          <select id="mode">
+            <option value="engineering">Software Engineering Mode</option>
+            <option value="business">Business &amp; Strategy Mode</option>
+          </select>
+        </div>
+        <div>
+          <label for="model">Local Model (Ollama)</label>
+          <input id="model" value="qwen2.5-coder:7b" />
+        </div>
+        <div>
+          <label for="workspace">Target Project Folder</label>
+          <input id="workspace" value="./agent-workspace" />
+        </div>
+        <div>
+          <label for="mockMode">Execution Backend</label>
+          <select id="mockMode">
+            <option value="auto">Local Ollama (Live Zero-Credit)</option>
+            <option value="mock">Offline Demo Mode (No Ollama Needed)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="prompt-row">
+        <input id="goalInput" placeholder="Describe the software tool, SaaS idea, or business plan to research & build..." value="Build a zero-dependency invoice tracker CLI and business launch plan for freelancers" />
+        <button id="startBtn">Run Agent</button>
+      </div>
+
+      <div id="gateMount"></div>
+      <div id="feed" class="feed"></div>
+    </div>
+
+    <script>
+      const healthPill = document.getElementById("healthPill");
+      const modeEl = document.getElementById("mode");
+      const modelEl = document.getElementById("model");
+      const workspaceEl = document.getElementById("workspace");
+      const mockModeEl = document.getElementById("mockMode");
+      const goalInput = document.getElementById("goalInput");
+      const startBtn = document.getElementById("startBtn");
+      const gateMount = document.getElementById("gateMount");
+      const feed = document.getElementById("feed");
+
+      async function checkHealth() {
+        const res = await fetch("/api/health").then((r) => r.json());
+        if (res.defaultWorkspace) workspaceEl.value = res.defaultWorkspace;
+        if (res.llm.ok) {
+          healthPill.className = "pill ok";
+          healthPill.textContent = `Ollama Online (${res.llm.models.length} local model${res.llm.models.length === 1 ? "" : "s"})`;
+          if (res.llm.models.length > 0) modelEl.value = res.llm.models[0];
+        } else {
+          healthPill.className = "pill warn";
+          healthPill.textContent = "Ollama Not Detected — Offline Demo Ready";
+          mockModeEl.value = "mock";
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      }
+
+      function renderState(state) {
+        feed.innerHTML = (state.events || [])
+          .map((ev) => {
+            if (ev.type === "thought") {
+              return `<div class="ev thought"><div class="ev-tag">Agent Thought</div>${escapeHtml(ev.content)}</div>`;
+            }
+            if (ev.type === "tool_call") {
+              return `<div class="ev tool"><div class="ev-tag">Tool Call · ${escapeHtml(ev.tool)}</div><pre>${escapeHtml(JSON.stringify(ev.args, null, 2))}</pre></div>`;
+            }
+            if (ev.type === "tool_result") {
+              return `<div class="ev tool"><div class="ev-tag">Tool Result · ${escapeHtml(ev.tool)}</div><pre>${escapeHtml(JSON.stringify(ev.result, null, 2))}</pre></div>`;
+            }
+            if (ev.type === "decision_resolved") {
+              return `<div class="ev"><div class="ev-tag">Your Decision</div>${escapeHtml(ev.answer)}</div>`;
+            }
+            if (ev.type === "final_answer") {
+              return `<div class="ev final"><div class="ev-tag">Completed</div>${escapeHtml(ev.content)}</div>`;
+            }
+            return "";
+          })
+          .join("");
+
+        if (state.pendingGate) {
+          const g = state.pendingGate;
+          const preview = g.args?.content ? `<pre>${escapeHtml(g.args.content)}</pre>` : "";
+          gateMount.innerHTML = `<div class="gate-box">
+            <div class="ev-tag" style="color:#e3b341;">Decision Gate — Your Input Needed</div>
+            <strong style="font-size:15px;">${escapeHtml(g.question)}</strong>
+            ${preview}
+            <div class="gate-opts" id="gateBtns"></div>
+          </div>`;
+          const btns = document.getElementById("gateBtns");
+          g.options.forEach((opt) => {
+            const b = document.createElement("button");
+            b.textContent = opt;
+            b.className = opt === "Reject" ? "danger" : "sec";
+            b.onclick = () => sendDecision(opt !== "Reject", opt);
+            btns.appendChild(b);
+          });
+        } else {
+          gateMount.innerHTML = "";
+        }
+      }
+
+      async function sendDecision(approved, choice) {
+        gateMount.innerHTML = `<div class="gate-box">Executing your decision...</div>`;
+        const state = await fetch("/api/decide", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ approved, choice }),
+        }).then((r) => r.json());
+        renderState(state);
+      }
+
+      startBtn.addEventListener("click", async () => {
+        startBtn.disabled = true;
+        startBtn.textContent = "Running...";
+        try {
+          const state = await fetch("/api/start", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              goal: goalInput.value,
+              mode: modeEl.value,
+              model: modelEl.value,
+              workspaceDir: workspaceEl.value,
+              mock: mockModeEl.value === "mock",
+            }),
+          }).then((r) => r.json());
+          if (state.error) alert(state.error);
+          else renderState(state);
+        } finally {
+          startBtn.disabled = false;
+          startBtn.textContent = "Run Agent";
+        }
+      });
+
+      checkHealth();
+    </script>
+  </body>
+</html>

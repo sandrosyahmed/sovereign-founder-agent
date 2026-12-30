@@ -1,0 +1,34 @@
+{
+  "name": "sovereign-founder-agent",
+  "version": "1.0.0",
+  "description": "Zero-credit, local-first autonomous Software Engineering & Business Co-Founder Agent powered by Ollama with free web search, workspace tools, Human-in-the-Loop Decision Gates, CLI, and Web UI.",
+  "type": "module",
+  "bin": {
+    "sovereign-agent": "./bin/agent.mjs"
+  },
+  "exports": {
+    ".": "./src/agent.mjs",
+    "./llm": "./src/llm-client.mjs",
+    "./tools": "./src/tools.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/agent.mjs ui",
+    "cli": "node ./bin/agent.mjs start",
+    "doctor": "node ./bin/agent.mjs doctor",
+    "test": "node --test"
+  },
+  "keywords": [
+    "ai-agent",
+    "ollama",
+    "local-llm",
+    "autonomous-agent",
+    "software-engineering",
+    "human-in-the-loop",
+    "zero-cost-ai"
+  ],
+  "author": "sandrosyahmed",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
