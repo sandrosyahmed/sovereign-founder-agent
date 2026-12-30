@@ -4,18 +4,14 @@
 
 Runs 100% locally with **Ollama** (or any OpenAI-compatible local server like LM Studio / `llama.cpp`) and **free DuckDuckGo web search** — **$0 API credits, no token limits, full privacy**, with **Human-in-the-Loop Decision Gates** so it researches and builds automatically while pausing for your approval on key architectural, business, and write decisions.
 
-## Features
+## Features (v2.0)
 
-- **Zero AI Credits:** Connects to local Ollama (`http://localhost:11434`) — recommended models: `qwen2.5-coder:7b` (engineering) and `deepseek-r1:8b` / `llama3.2` (business strategy). Includes an offline `--mock` mode so you can test the full workflow before installing Ollama.
-- **Autonomous Research & Build Tools:**
-  - `web_search` — Free DuckDuckGo search (no API key required)
-  - `list_files`, `read_file`, `write_file` — Sandboxed strictly inside your chosen project folder
-  - `run_command` — Runs builds/tests inside the workspace (requires your approval)
-- **Human-in-the-Loop Decision Gates:** Pauses before big architecture choices, pricing/GTM strategies, file writes, or shell commands and presents clear options so **you stay in control**.
-- **Two Built-in Modes:**
-  - **Engineering Mode** — Research → Architecture Decision Gate → Scaffold & Build → Test
-  - **Business Mode** — Market Research → Positioning & Pricing Decision Gate → PRD & Launch Plan
-- **Both CLI & Local Web Control Center (`http://localhost:4310`)**
+- **Zero AI Credits:** Connects to local Ollama (`http://localhost:11434`, auto-skipping embedding models) or 24/7 free-tier cloud APIs (**Groq**, **Google Gemini**, **OpenRouter `:free`**).
+- **Persistent Founder Memory:** Saves your preferences, past approved decisions, and session summaries in `.sovereign/memory.json` and injects them automatically into future runs.
+- **Full-Web & GitHub Research:** Free DuckDuckGo `web_search`, SSRF-protected full-page `fetch_url` reader, and `github_search` competitor/repo scanner.
+- **GitHub Autopilot (Approval-Gated):** Inspect repositories (`github_list_repos`) and create issues (`github_create_issue`) only after your explicit Decision Gate approval.
+- **Visual Diff Viewer, Workspace Explorer & Live SSE Streaming:** Preview exact `+ / -` line diffs inside the Web Control Center (`http://127.0.0.1:4310`) before approving any file write.
+- **Phone Control via Telegram Bot (\$0):** Set `TELEGRAM_BOT_TOKEN` + `TELEGRAM_ALLOWED_CHAT_ID` to start tasks and tap inline approval buttons from your phone 24/7.
 
 ## One-Command Local Setup (Zero Credits)
 

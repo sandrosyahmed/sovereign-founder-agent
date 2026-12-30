@@ -2,40 +2,51 @@ import fs from "node:fs";
 import path from "node:path";
 import { chatCompletion, createMockLlm } from "./llm-client.mjs";
 import {
+  addMemoryFact,
+  formatMemoryForPrompt,
+  recordDecision,
+  recordSessionSummary,
+} from "./memory.mjs";
+import { computeLineDiff } from "./diff.mjs";
+import { fetchReadablePage, searchGitHubRepos } from "./research.mjs";
+import { createGitHubIssue, listUserRepos } from "./github-tool.mjs";
+import {
   freeWebSearch,
   listWorkspaceFiles,
   readWorkspaceFile,
+  resolveSafePath,
   runWorkspaceCommand,
   writeWorkspaceFile,
 } from "./tools.mjs";
 
 const SYSTEM_PROMPTS = {
-  engineering: `You are Sovereign Founder Agent (Staff Software Engineer & Technical Architect).
+  engineering: `You are Sovereign Founder Agent v2 (Staff Software Engineer & Technical Architect).
 You research, plan, and build full software tools autonomously, pausing ONLY at key Decision Gates to align with the founder.
-You MUST reply with a single valid JSON object matching this schema:
+You MUST reply with a single valid JSON object:
 {
   "thought": "brief reasoning",
-  "action": "web_search" | "list_files" | "read_file" | "write_file" | "run_command" | "ask_decision" | "final_answer",
+  "action": "web_search" | "fetch_url" | "github_search" | "github_list_repos" | "github_create_issue" | "list_files" | "read_file" | "write_file" | "run_command" | "remember_fact" | "ask_decision" | "final_answer",
   "args": { ... }
 }
 Action args:
 - web_search: { "query": "..." }
+- fetch_url: { "url": "https://..." }
+- github_search: { "query": "..." }
+- github_list_repos: { "username": "..." }
+- github_create_issue: { "repo": "owner/name", "title": "...", "body": "..." }
 - list_files: { "dir": "." }
 - read_file: { "path": "relative/path" }
 - write_file: { "path": "relative/path", "content": "..." }
 - run_command: { "command": "npm test" }
+- remember_fact: { "category": "architecture|preference|business", "text": "..." }
 - ask_decision: { "question": "...", "options": ["Option A", "Option B", "Option C"] }
 - final_answer: { "summary": "..." }
 Always use ask_decision before choosing major architectures or starting large builds.`,
 
-  business: `You are Sovereign Founder Agent (Startup Business Co-Founder & Product Strategist).
-You research markets, competitors, pricing, and go-to-market plans autonomously, pausing ONLY at key Decision Gates to align with the founder.
-You MUST reply with a single valid JSON object matching this schema:
-{
-  "thought": "brief reasoning",
-  "action": "web_search" | "list_files" | "read_file" | "write_file" | "ask_decision" | "final_answer",
-  "args": { ... }
-}
+  business: `You are Sovereign Founder Agent v2 (Startup Business Co-Founder & Product Strategist).
+You research markets, competitors, GitHub trends, pricing, and go-to-market plans autonomously, pausing ONLY at key Decision Gates to align with the founder.
+You MUST reply with a single valid JSON object using the actions:
+"web_search", "fetch_url", "github_search", "github_list_repos", "github_create_issue", "list_files", "read_file", "write_file", "remember_fact", "ask_decision", "final_answer".
 Always use ask_decision before locking in positioning, monetization, or launch plans, then write structured Markdown deliverables to the workspace.`,
 };
 
@@ -67,8 +78,9 @@ export class SovereignAgentSession {
     model = "qwen2.5-coder:7b",
     baseUrl = "http://127.0.0.1:11434",
     mock = false,
-    maxSteps = 10,
+    maxSteps = 12,
     llmCall = null,
+    onEvent = null,
   } = {}) {
     this.mode = mode === "business" ? "business" : "engineering";
     this.workspaceDir = path.resolve(workspaceDir);
@@ -78,19 +90,35 @@ export class SovereignAgentSession {
     this.mock = mock;
     this.maxSteps = maxSteps;
     this.llmCall = llmCall || (mock ? createMockLlm() : chatCompletion);
-    this.messages = [{ role: "system", content: SYSTEM_PROMPTS[this.mode] }];
+    this.onEvent = typeof onEvent === "function" ? onEvent : null;
+
+    const memoryContext = formatMemoryForPrompt(this.workspaceDir);
+    const systemText = memoryContext
+      ? `${SYSTEM_PROMPTS[this.mode]}\n\n### Persistent Founder Memory\n${memoryContext}`
+      : SYSTEM_PROMPTS[this.mode];
+
+    this.messages = [{ role: "system", content: systemText }];
     this.events = [];
     this.pendingGate = null;
-    this.status = "idle"; // idle | waiting_decision | done | error
+    this.goal = "";
+    this.status = "idle";
   }
 
   emit(event) {
     const stamped = { timestamp: new Date().toISOString(), ...event };
     this.events.push(stamped);
+    if (this.onEvent) {
+      try {
+        this.onEvent(stamped, this.getState());
+      } catch {
+        // never crash agent loop on subscriber error
+      }
+    }
     return stamped;
   }
 
   async start(goal) {
+    this.goal = goal;
     this.pendingGate = null;
     this.status = "running";
     this.messages.push({ role: "user", content: goal });
@@ -108,6 +136,7 @@ export class SovereignAgentSession {
 
     if (gate.kind === "decision") {
       const answer = choice || "Approved";
+      recordDecision(this.workspaceDir, gate.question, answer, this.mode);
       this.emit({ type: "decision_resolved", answer });
       this.messages.push({
         role: "user",
@@ -155,6 +184,37 @@ export class SovereignAgentSession {
           content: `Founder rejected command "${gate.args.command}".`,
         });
       }
+    } else if (gate.kind === "approve_github_issue") {
+      if (approved) {
+        try {
+          const res = await createGitHubIssue(gate.args, { offline: this.mock });
+          this.emit({ type: "tool_result", tool: "github_create_issue", result: res });
+          this.messages.push({
+            role: "user",
+            content: `Founder approved github_create_issue. Result: ${JSON.stringify(res)}`,
+          });
+        } catch (err) {
+          this.emit({
+            type: "tool_result",
+            tool: "github_create_issue",
+            result: { error: err.message },
+          });
+          this.messages.push({
+            role: "user",
+            content: `github_create_issue error: ${err.message}`,
+          });
+        }
+      } else {
+        this.emit({
+          type: "tool_result",
+          tool: "github_create_issue",
+          result: { skipped: true, reason: "Rejected by founder" },
+        });
+        this.messages.push({
+          role: "user",
+          content: `Founder rejected creating GitHub issue on ${gate.args.repo}.`,
+        });
+      }
     }
 
     return this.runUntilGate();
@@ -180,14 +240,56 @@ export class SovereignAgentSession {
 
       if (action === "web_search") {
         this.emit({ type: "tool_call", tool: "web_search", args });
-        const results = await freeWebSearch(args.query || "", {
-          offline: this.mock,
-        });
+        const results = await freeWebSearch(args.query || "", { offline: this.mock });
         this.emit({ type: "tool_result", tool: "web_search", result: results });
-        this.messages.push({
-          role: "user",
-          content: `Tool web_search result:\n${JSON.stringify(results)}`,
-        });
+        this.messages.push({ role: "user", content: `Tool web_search result:\n${JSON.stringify(results)}` });
+        continue;
+      }
+
+      if (action === "fetch_url") {
+        this.emit({ type: "tool_call", tool: "fetch_url", args });
+        try {
+          const page = await fetchReadablePage(args.url || "", { offline: this.mock });
+          this.emit({ type: "tool_result", tool: "fetch_url", result: { url: page.url, title: page.title, chars: page.text.length } });
+          this.messages.push({ role: "user", content: `Tool fetch_url (${page.title}):\n${page.text}` });
+        } catch (err) {
+          this.emit({ type: "tool_result", tool: "fetch_url", result: { error: err.message } });
+          this.messages.push({ role: "user", content: `Tool fetch_url error: ${err.message}` });
+        }
+        continue;
+      }
+
+      if (action === "github_search") {
+        this.emit({ type: "tool_call", tool: "github_search", args });
+        try {
+          const repos = await searchGitHubRepos(args.query || "", { offline: this.mock });
+          this.emit({ type: "tool_result", tool: "github_search", result: repos });
+          this.messages.push({ role: "user", content: `Tool github_search result:\n${JSON.stringify(repos)}` });
+        } catch (err) {
+          this.emit({ type: "tool_result", tool: "github_search", result: { error: err.message } });
+          this.messages.push({ role: "user", content: `Tool github_search error: ${err.message}` });
+        }
+        continue;
+      }
+
+      if (action === "github_list_repos") {
+        this.emit({ type: "tool_call", tool: "github_list_repos", args });
+        try {
+          const repos = await listUserRepos(args.username || "sandrosyahmed", { offline: this.mock });
+          this.emit({ type: "tool_result", tool: "github_list_repos", result: repos });
+          this.messages.push({ role: "user", content: `Tool github_list_repos result:\n${JSON.stringify(repos)}` });
+        } catch (err) {
+          this.emit({ type: "tool_result", tool: "github_list_repos", result: { error: err.message } });
+          this.messages.push({ role: "user", content: `Tool github_list_repos error: ${err.message}` });
+        }
+        continue;
+      }
+
+      if (action === "remember_fact") {
+        this.emit({ type: "tool_call", tool: "remember_fact", args });
+        addMemoryFact(this.workspaceDir, args.text || "", args.category || "general");
+        this.emit({ type: "tool_result", tool: "remember_fact", result: { saved: true } });
+        this.messages.push({ role: "user", content: "Saved fact to persistent founder memory." });
         continue;
       }
 
@@ -195,10 +297,7 @@ export class SovereignAgentSession {
         this.emit({ type: "tool_call", tool: "list_files", args });
         const files = listWorkspaceFiles(this.workspaceDir, args.dir || ".");
         this.emit({ type: "tool_result", tool: "list_files", result: files });
-        this.messages.push({
-          role: "user",
-          content: `Tool list_files result:\n${JSON.stringify(files)}`,
-        });
+        this.messages.push({ role: "user", content: `Tool list_files result:\n${JSON.stringify(files)}` });
         continue;
       }
 
@@ -207,10 +306,7 @@ export class SovereignAgentSession {
         try {
           const text = readWorkspaceFile(this.workspaceDir, args.path || "");
           this.emit({ type: "tool_result", tool: "read_file", result: { path: args.path, chars: text.length } });
-          this.messages.push({
-            role: "user",
-            content: `Tool read_file (${args.path}):\n${text}`,
-          });
+          this.messages.push({ role: "user", content: `Tool read_file (${args.path}):\n${text}` });
         } catch (err) {
           this.emit({ type: "tool_result", tool: "read_file", result: { error: err.message } });
           this.messages.push({ role: "user", content: `Tool read_file error: ${err.message}` });
@@ -230,11 +326,22 @@ export class SovereignAgentSession {
       }
 
       if (action === "write_file") {
+        let existingText = "";
+        try {
+          const targetPath = resolveSafePath(this.workspaceDir, args.path || "");
+          if (fs.existsSync(targetPath)) {
+            existingText = fs.readFileSync(targetPath, "utf8");
+          }
+        } catch {
+          // path validation will run on approval
+        }
+        const diff = computeLineDiff(existingText, args.content || "");
         this.pendingGate = {
           kind: "approve_write",
-          question: `Approve writing file "${args.path}" (${(args.content || "").length} chars)?`,
+          question: `Approve writing "${args.path}" (+${diff.added} / -${diff.removed} lines)?`,
           options: ["Approve Write", "Reject"],
           args,
+          diff,
         };
         this.status = "waiting_decision";
         this.emit({ type: "decision_needed", gate: this.pendingGate });
@@ -253,8 +360,20 @@ export class SovereignAgentSession {
         return this.getState();
       }
 
-      // final_answer or fallback
+      if (action === "github_create_issue") {
+        this.pendingGate = {
+          kind: "approve_github_issue",
+          question: `Approve creating GitHub issue on "${args.repo}": "${args.title}"?`,
+          options: ["Approve Issue", "Reject"],
+          args,
+        };
+        this.status = "waiting_decision";
+        this.emit({ type: "decision_needed", gate: this.pendingGate });
+        return this.getState();
+      }
+
       const summary = args.summary || step.thought || "Task completed.";
+      recordSessionSummary(this.workspaceDir, { mode: this.mode, goal: this.goal, summary });
       this.status = "done";
       this.emit({ type: "final_answer", content: summary });
       return this.getState();

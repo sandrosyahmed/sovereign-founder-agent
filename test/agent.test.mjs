@@ -4,12 +4,42 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SovereignAgentSession } from "../src/agent.mjs";
+import { computeLineDiff } from "../src/diff.mjs";
 import {
   FREE_CLOUD_PRESETS,
   isEmbeddingModel,
   pickDefaultChatModel,
 } from "../src/llm-client.mjs";
+import { addMemoryFact, formatMemoryForPrompt, loadMemory } from "../src/memory.mjs";
+import { assertSafePublicUrl, htmlToReadableText } from "../src/research.mjs";
 import { resolveSafePath } from "../src/tools.mjs";
+
+test("persistent memory saves facts and injects them into prompt context", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sovereign-mem-"));
+  addMemoryFact(tmpDir, "Prefer zero-dependency Node ESM", "architecture");
+  const mem = loadMemory(tmpDir);
+  assert.equal(mem.facts.length, 1);
+  assert.ok(formatMemoryForPrompt(tmpDir).includes("zero-dependency Node ESM"));
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test("research module blocks SSRF private hosts and extracts readable HTML text", () => {
+  assert.throws(() => assertSafePublicUrl("http://127.0.0.1:4310"), /SSRF/);
+  assert.throws(() => assertSafePublicUrl("http://169.254.169.254/latest"), /SSRF/);
+  assert.equal(assertSafePublicUrl("https://example.com/docs"), "https://example.com/docs");
+
+  const text = htmlToReadableText("<h1>Title</h1><script>evil()</script><p>Hello &amp; world</p>");
+  assert.ok(text.includes("Title"));
+  assert.ok(text.includes("Hello & world"));
+  assert.equal(text.includes("evil"), false);
+});
+
+test("computeLineDiff reports added and removed lines cleanly", () => {
+  const d = computeLineDiff("line1\noldLine", "line1\nnewLine\nline3");
+  assert.equal(d.isNewFile, false);
+  assert.equal(d.added, 2);
+  assert.equal(d.removed, 1);
+});
 
 test("filters embedding models when picking default Ollama chat model", () => {
   assert.equal(isEmbeddingModel("nomic-embed-text:latest"), true);
