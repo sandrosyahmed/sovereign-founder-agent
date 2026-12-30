@@ -396,6 +396,35 @@ export class SovereignAgentSession {
       status: this.status,
       pendingGate: this.pendingGate,
       events: this.events,
+      snapshot: {
+        mode: this.mode,
+        model: this.model,
+        baseUrl: this.baseUrl,
+        mock: this.mock,
+        workspaceDir: this.workspaceDir,
+        goal: this.goal,
+        messages: this.messages,
+        events: this.events,
+        pendingGate: this.pendingGate,
+        status: this.status,
+      },
     };
+  }
+
+  static fromSnapshot(snapshot, extra = {}) {
+    const session = new SovereignAgentSession({
+      mode: snapshot.mode,
+      workspaceDir: snapshot.workspaceDir,
+      model: snapshot.model,
+      baseUrl: snapshot.baseUrl,
+      mock: snapshot.mock,
+      ...extra,
+    });
+    session.goal = snapshot.goal || "";
+    session.messages = Array.isArray(snapshot.messages) ? snapshot.messages : session.messages;
+    session.events = Array.isArray(snapshot.events) ? snapshot.events : [];
+    session.pendingGate = snapshot.pendingGate || null;
+    session.status = snapshot.status || "idle";
+    return session;
   }
 }

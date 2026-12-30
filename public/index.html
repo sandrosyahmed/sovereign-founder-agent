@@ -130,6 +130,7 @@
       const filesList = document.getElementById("filesList");
       const memList = document.getElementById("memList");
       const memInput = document.getElementById("memInput");
+      let lastSnapshot = null;
 
       function apiHeaders() {
         const h = { "Content-Type": "application/json" };
@@ -164,6 +165,7 @@
       }
 
       function renderState(state) {
+        if (state.snapshot) lastSnapshot = state.snapshot;
         feed.innerHTML = (state.events || [])
           .map((ev) => {
             if (ev.type === "thought") return `<div class="ev thought"><div class="ev-tag">Agent Thought</div>${escapeHtml(ev.content)}</div>`;
@@ -208,7 +210,7 @@
         const state = await fetch("/api/decide", {
           method: "POST",
           headers: apiHeaders(),
-          body: JSON.stringify({ approved, choice }),
+          body: JSON.stringify({ approved, choice, snapshot: lastSnapshot }),
         }).then((r) => r.json());
         renderState(state);
       }
