@@ -3,45 +3,57 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sovereign Founder Agent — Zero-Credit Control Center</title>
+    <title>Sovereign Founder Agent v2 — Zero-Credit Control Center</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
       body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #e6edf3; }
-      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px; }
-      header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; border-bottom: 1px solid #21262d; padding-bottom: 18px; }
+      .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 20px; }
+      header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; border-bottom: 1px solid #21262d; padding-bottom: 16px; }
       h1 { margin: 0; font-size: 24px; }
-      .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #30363d; background: #161b22; }
+      .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+      .pill { font-size: 11.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid #30363d; background: #161b22; color: #8b949e; }
       .pill.ok { color: #3fb950; border-color: #238636; }
       .pill.warn { color: #e3b341; border-color: #9e6a03; }
-      .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 18px; background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 14px; }
-      label { display: block; font-size: 11px; color: #8b949e; margin-bottom: 5px; }
-      input, select, textarea { width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 9px 11px; font-size: 13px; }
-      button { background: #238636; color: #fff; border: 1px solid #2ea043; border-radius: 8px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; }
+      .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 16px; background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 14px; }
+      label { display: block; font-size: 11px; color: #8b949e; margin-bottom: 4px; }
+      input, select { width: 100%; background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+      button { background: #238636; color: #fff; border: 1px solid #2ea043; border-radius: 8px; padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
       button.sec { background: #161b22; border-color: #30363d; color: #e6edf3; }
       button.sec:hover { border-color: #58a6ff; }
       button.danger { background: #8b1d24; border-color: #da3633; }
-      .prompt-row { display: flex; gap: 10px; margin-top: 14px; }
-      .feed { margin-top: 20px; display: grid; gap: 10px; }
+      .prompt-row { display: flex; gap: 10px; margin-top: 12px; }
+      .layout { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; margin-top: 18px; }
+      @media (max-width: 920px) { .layout { grid-template-columns: 1fr; } }
+      .feed { display: grid; gap: 10px; }
       .ev { background: #161b22; border: 1px solid #21262d; border-left: 4px solid #30363d; border-radius: 10px; padding: 12px 14px; font-size: 13px; }
       .ev.thought { border-left-color: #8957e5; }
       .ev.tool { border-left-color: #58a6ff; }
-      .ev.gate { border-left-color: #e3b341; background: #1c1910; }
       .ev.final { border-left-color: #3fb950; background: #0f1d15; }
       .ev-tag { font-size: 11px; color: #8b949e; text-transform: uppercase; margin-bottom: 4px; }
-      .gate-box { margin-top: 18px; background: #1c1910; border: 1px solid #9e6a03; border-radius: 12px; padding: 16px; }
+      .gate-box { margin-bottom: 14px; background: #1c1910; border: 1px solid #9e6a03; border-radius: 12px; padding: 16px; }
       .gate-opts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-      pre { margin: 8px 0 0; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; color: #c9d1d9; }
+      .diff { margin-top: 10px; background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 10px; font-family: ui-monospace, monospace; font-size: 11.5px; max-height: 260px; overflow: auto; }
+      .diff-add { color: #3fb950; background: rgba(46, 160, 67, 0.14); padding: 1px 4px; }
+      .diff-del { color: #f85149; background: rgba(248, 81, 73, 0.14); padding: 1px 4px; }
+      .diff-ctx { color: #8b949e; padding: 1px 4px; }
+      .side-card { background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+      .side-title { font-size: 13px; font-weight: 600; margin: 0 0 10px; }
+      .file-item, .mem-item { font-size: 12px; padding: 6px 8px; border-radius: 6px; background: #0d1117; border: 1px solid #21262d; margin-bottom: 6px; }
+      pre { margin: 6px 0 0; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 11.5px; color: #c9d1d9; }
     </style>
   </head>
   <body>
     <div class="wrap">
       <header>
         <div>
-          <h1>Sovereign Founder Agent</h1>
-          <div style="font-size: 13px; color: #8b949e; margin-top: 4px;">Zero-Credit Local Engineering &amp; Business Co-Founder (Human-in-the-Loop)</div>
+          <h1>Sovereign Founder Agent v2</h1>
+          <div style="font-size: 12.5px; color: #8b949e; margin-top: 4px;">Persistent Memory · Full-Web &amp; GitHub Research · Visual Diff Gates · Live SSE · Telegram Phone Bridge</div>
         </div>
-        <div id="healthPill" class="pill">Checking local Ollama...</div>
+        <div class="badges">
+          <span id="healthPill" class="pill">Checking LLM...</span>
+          <span id="tgPill" class="pill">Telegram: Off</span>
+        </div>
       </header>
 
       <div class="controls">
@@ -53,8 +65,8 @@
           </select>
         </div>
         <div>
-          <label for="model">Local Model (Ollama)</label>
-          <input id="model" value="qwen2.5-coder:7b" />
+          <label for="model">Active Model</label>
+          <input id="model" value="qwen2.5:3b" />
         </div>
         <div>
           <label for="workspace">Target Project Folder</label>
@@ -64,37 +76,60 @@
           <label for="mockMode">Execution Backend</label>
           <select id="mockMode">
             <option value="auto">Live Zero-Cost Backend (Ollama / Cloud Free Tier)</option>
-            <option value="mock">Offline Demo Mode (No LLM Needed)</option>
+            <option value="mock">Offline Demo Mode</option>
           </select>
         </div>
         <div id="passcodeWrap" style="display:none;">
           <label for="passcode">Access Passcode</label>
-          <input id="passcode" type="password" placeholder="Enter AGENT_PASSCODE" />
+          <input id="passcode" type="password" placeholder="AGENT_PASSCODE" />
         </div>
       </div>
 
       <div class="prompt-row">
-        <input id="goalInput" placeholder="Describe the software tool, SaaS idea, or business plan to research & build..." value="Build a zero-dependency invoice tracker CLI and business launch plan for freelancers" />
+        <input id="goalInput" placeholder="Describe the software tool, SaaS idea, or business strategy to research & build..." value="Build a zero-dependency invoice tracker CLI and business launch plan for freelancers" />
         <button id="startBtn">Run Agent</button>
       </div>
 
-      <div id="gateMount"></div>
-      <div id="feed" class="feed"></div>
+      <div class="layout">
+        <div>
+          <div id="gateMount"></div>
+          <div id="feed" class="feed"></div>
+        </div>
+
+        <aside>
+          <div class="side-card">
+            <h3 class="side-title">Workspace Files</h3>
+            <div id="filesList" style="color:#8b949e;font-size:12px;">No files yet.</div>
+          </div>
+
+          <div class="side-card">
+            <h3 class="side-title">Persistent Founder Memory</h3>
+            <div style="display:flex;gap:6px;margin-bottom:10px;">
+              <input id="memInput" placeholder="Save a preference or business rule..." />
+              <button id="addMemBtn" class="sec">Save</button>
+            </div>
+            <div id="memList" style="color:#8b949e;font-size:12px;">No memories saved yet.</div>
+          </div>
+        </aside>
+      </div>
     </div>
 
     <script>
       const healthPill = document.getElementById("healthPill");
+      const tgPill = document.getElementById("tgPill");
       const modeEl = document.getElementById("mode");
       const modelEl = document.getElementById("model");
       const workspaceEl = document.getElementById("workspace");
       const mockModeEl = document.getElementById("mockMode");
+      const passcodeWrap = document.getElementById("passcodeWrap");
+      const passcodeEl = document.getElementById("passcode");
       const goalInput = document.getElementById("goalInput");
       const startBtn = document.getElementById("startBtn");
       const gateMount = document.getElementById("gateMount");
       const feed = document.getElementById("feed");
-
-      const passcodeWrap = document.getElementById("passcodeWrap");
-      const passcodeEl = document.getElementById("passcode");
+      const filesList = document.getElementById("filesList");
+      const memList = document.getElementById("memList");
+      const memInput = document.getElementById("memInput");
 
       function apiHeaders() {
         const h = { "Content-Type": "application/json" };
@@ -102,57 +137,56 @@
         return h;
       }
 
-      async function checkHealth() {
-        const res = await fetch("/api/health").then((r) => r.json());
-        if (res.defaultWorkspace) workspaceEl.value = res.defaultWorkspace;
-        if (res.passcodeRequired) passcodeWrap.style.display = "block";
-        if (res.llm.ok) {
-          healthPill.className = "pill ok";
-          healthPill.textContent =
-            res.llm.provider === "openai-compat"
-              ? `24/7 Cloud Free-Tier Online (${res.llm.defaultChatModel})`
-              : `Ollama Online (${res.llm.models.length} chat model${res.llm.models.length === 1 ? "" : "s"})`;
-          if (res.llm.defaultChatModel) modelEl.value = res.llm.defaultChatModel;
-        } else {
-          healthPill.className = "pill warn";
-          healthPill.textContent = res.llm.error || "LLM Offline — Demo Mode Ready";
-          mockModeEl.value = "mock";
-        }
-      }
-
       function escapeHtml(s) {
         return String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      }
+
+      async function refreshSidebars() {
+        try {
+          const [fRes, mRes] = await Promise.all([
+            fetch("/api/files", { headers: apiHeaders() }).then((r) => r.json()),
+            fetch("/api/memory", { headers: apiHeaders() }).then((r) => r.json()),
+          ]);
+          filesList.innerHTML =
+            fRes.files && fRes.files.length > 0
+              ? fRes.files.map((f) => `<div class="file-item">${escapeHtml(f)}</div>`).join("")
+              : "Workspace is empty.";
+
+          const items = [
+            ...(mRes.facts || []).map((x) => `[${x.category}] ${x.text}`),
+            ...(mRes.decisions || []).slice(0, 5).map((d) => `Decision: ${d.answer}`),
+          ];
+          memList.innerHTML =
+            items.length > 0
+              ? items.map((t) => `<div class="mem-item">${escapeHtml(t)}</div>`).join("")
+              : "No memories saved yet.";
+        } catch {}
       }
 
       function renderState(state) {
         feed.innerHTML = (state.events || [])
           .map((ev) => {
-            if (ev.type === "thought") {
-              return `<div class="ev thought"><div class="ev-tag">Agent Thought</div>${escapeHtml(ev.content)}</div>`;
-            }
-            if (ev.type === "tool_call") {
-              return `<div class="ev tool"><div class="ev-tag">Tool Call · ${escapeHtml(ev.tool)}</div><pre>${escapeHtml(JSON.stringify(ev.args, null, 2))}</pre></div>`;
-            }
-            if (ev.type === "tool_result") {
-              return `<div class="ev tool"><div class="ev-tag">Tool Result · ${escapeHtml(ev.tool)}</div><pre>${escapeHtml(JSON.stringify(ev.result, null, 2))}</pre></div>`;
-            }
-            if (ev.type === "decision_resolved") {
-              return `<div class="ev"><div class="ev-tag">Your Decision</div>${escapeHtml(ev.answer)}</div>`;
-            }
-            if (ev.type === "final_answer") {
-              return `<div class="ev final"><div class="ev-tag">Completed</div>${escapeHtml(ev.content)}</div>`;
-            }
+            if (ev.type === "thought") return `<div class="ev thought"><div class="ev-tag">Agent Thought</div>${escapeHtml(ev.content)}</div>`;
+            if (ev.type === "tool_call") return `<div class="ev tool"><div class="ev-tag">Tool Call · ${escapeHtml(ev.tool)}</div><pre>${escapeHtml(JSON.stringify(ev.args, null, 2))}</pre></div>`;
+            if (ev.type === "tool_result") return `<div class="ev tool"><div class="ev-tag">Tool Result · ${escapeHtml(ev.tool)}</div><pre>${escapeHtml(JSON.stringify(ev.result, null, 2))}</pre></div>`;
+            if (ev.type === "decision_resolved") return `<div class="ev"><div class="ev-tag">Your Decision</div>${escapeHtml(ev.answer)}</div>`;
+            if (ev.type === "final_answer") return `<div class="ev final"><div class="ev-tag">Completed</div>${escapeHtml(ev.content)}</div>`;
             return "";
           })
           .join("");
 
         if (state.pendingGate) {
           const g = state.pendingGate;
-          const preview = g.args?.content ? `<pre>${escapeHtml(g.args.content)}</pre>` : "";
+          let diffHtml = "";
+          if (g.diff && Array.isArray(g.diff.lines)) {
+            diffHtml = `<div class="diff">${g.diff.lines
+              .map((l) => `<div class="diff-${l.type}">${escapeHtml(l.text)}</div>`)
+              .join("")}</div>`;
+          }
           gateMount.innerHTML = `<div class="gate-box">
             <div class="ev-tag" style="color:#e3b341;">Decision Gate — Your Input Needed</div>
-            <strong style="font-size:15px;">${escapeHtml(g.question)}</strong>
-            ${preview}
+            <strong style="font-size:14.5px;">${escapeHtml(g.question)}</strong>
+            ${diffHtml}
             <div class="gate-opts" id="gateBtns"></div>
           </div>`;
           const btns = document.getElementById("gateBtns");
@@ -166,6 +200,7 @@
         } else {
           gateMount.innerHTML = "";
         }
+        refreshSidebars();
       }
 
       async function sendDecision(approved, choice) {
@@ -201,7 +236,49 @@
         }
       });
 
-      checkHealth();
+      document.getElementById("addMemBtn").addEventListener("click", async () => {
+        const text = memInput.value.trim();
+        if (!text) return;
+        await fetch("/api/memory", {
+          method: "POST",
+          headers: apiHeaders(),
+          body: JSON.stringify({ text, category: "preference" }),
+        });
+        memInput.value = "";
+        refreshSidebars();
+      });
+
+      async function init() {
+        const res = await fetch("/api/health").then((r) => r.json());
+        if (res.defaultWorkspace) workspaceEl.value = res.defaultWorkspace;
+        if (res.passcodeRequired) passcodeWrap.style.display = "block";
+        if (res.telegramEnabled) {
+          tgPill.className = "pill ok";
+          tgPill.textContent = "Telegram: Online";
+        }
+        if (res.llm.ok) {
+          healthPill.className = "pill ok";
+          healthPill.textContent =
+            res.llm.provider === "openai-compat"
+              ? `24/7 Cloud Free-Tier (${res.llm.defaultChatModel})`
+              : `Ollama Online (${res.llm.defaultChatModel})`;
+          if (res.llm.defaultChatModel) modelEl.value = res.llm.defaultChatModel;
+        } else {
+          healthPill.className = "pill warn";
+          healthPill.textContent = res.llm.error || "LLM Offline — Demo Mode";
+          mockModeEl.value = "mock";
+        }
+
+        if (!res.passcodeRequired) {
+          const es = new EventSource("/api/stream");
+          es.onmessage = (e) => {
+            try { renderState(JSON.parse(e.data)); } catch {}
+          };
+          refreshSidebars();
+        }
+      }
+
+      init();
     </script>
   </body>
 </html>
