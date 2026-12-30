@@ -63,9 +63,13 @@
         <div>
           <label for="mockMode">Execution Backend</label>
           <select id="mockMode">
-            <option value="auto">Local Ollama (Live Zero-Credit)</option>
-            <option value="mock">Offline Demo Mode (No Ollama Needed)</option>
+            <option value="auto">Live Zero-Cost Backend (Ollama / Cloud Free Tier)</option>
+            <option value="mock">Offline Demo Mode (No LLM Needed)</option>
           </select>
+        </div>
+        <div id="passcodeWrap" style="display:none;">
+          <label for="passcode">Access Passcode</label>
+          <input id="passcode" type="password" placeholder="Enter AGENT_PASSCODE" />
         </div>
       </div>
 
@@ -89,16 +93,29 @@
       const gateMount = document.getElementById("gateMount");
       const feed = document.getElementById("feed");
 
+      const passcodeWrap = document.getElementById("passcodeWrap");
+      const passcodeEl = document.getElementById("passcode");
+
+      function apiHeaders() {
+        const h = { "Content-Type": "application/json" };
+        if (passcodeEl && passcodeEl.value) h["x-agent-passcode"] = passcodeEl.value;
+        return h;
+      }
+
       async function checkHealth() {
         const res = await fetch("/api/health").then((r) => r.json());
         if (res.defaultWorkspace) workspaceEl.value = res.defaultWorkspace;
+        if (res.passcodeRequired) passcodeWrap.style.display = "block";
         if (res.llm.ok) {
           healthPill.className = "pill ok";
-          healthPill.textContent = `Ollama Online (${res.llm.models.length} local model${res.llm.models.length === 1 ? "" : "s"})`;
-          if (res.llm.models.length > 0) modelEl.value = res.llm.models[0];
+          healthPill.textContent =
+            res.llm.provider === "openai-compat"
+              ? `24/7 Cloud Free-Tier Online (${res.llm.defaultChatModel})`
+              : `Ollama Online (${res.llm.models.length} chat model${res.llm.models.length === 1 ? "" : "s"})`;
+          if (res.llm.defaultChatModel) modelEl.value = res.llm.defaultChatModel;
         } else {
           healthPill.className = "pill warn";
-          healthPill.textContent = "Ollama Not Detected — Offline Demo Ready";
+          healthPill.textContent = res.llm.error || "LLM Offline — Demo Mode Ready";
           mockModeEl.value = "mock";
         }
       }
@@ -155,7 +172,7 @@
         gateMount.innerHTML = `<div class="gate-box">Executing your decision...</div>`;
         const state = await fetch("/api/decide", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: apiHeaders(),
           body: JSON.stringify({ approved, choice }),
         }).then((r) => r.json());
         renderState(state);
@@ -167,7 +184,7 @@
         try {
           const state = await fetch("/api/start", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: apiHeaders(),
             body: JSON.stringify({
               goal: goalInput.value,
               mode: modeEl.value,

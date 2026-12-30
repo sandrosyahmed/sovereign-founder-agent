@@ -1,22 +1,96 @@
+export const FREE_CLOUD_PRESETS = {
+  groq: {
+    baseUrl: "https://api.groq.com/openai/v1",
+    model: "llama-3.3-70b-versatile",
+  },
+  gemini: {
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-2.5-flash",
+  },
+  openrouter: {
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "meta-llama/llama-3.3-70b-instruct:free",
+  },
+};
+
 const DEFAULT_BASE_URL = process.env.LLM_BASE_URL || "http://127.0.0.1:11434";
 const DEFAULT_MODEL = process.env.LLM_MODEL || "qwen2.5-coder:7b";
 
+export function isEmbeddingModel(name = "") {
+  return /embed|bge-|e5-|minilm/i.test(name);
+}
+
+export function pickDefaultChatModel(models = [], fallback = DEFAULT_MODEL) {
+  const chatModels = models.filter((m) => !isEmbeddingModel(m));
+  return chatModels[0] || fallback;
+}
+
+export function resolveProviderConfig() {
+  const apiKey = process.env.LLM_API_KEY || "";
+  const presetKey = (process.env.LLM_PRESET || "").toLowerCase();
+  const preset = FREE_CLOUD_PRESETS[presetKey];
+
+  if (apiKey || process.env.LLM_PROVIDER === "openai-compat" || preset) {
+    return {
+      provider: "openai-compat",
+      baseUrl: process.env.LLM_BASE_URL || preset?.baseUrl || FREE_CLOUD_PRESETS.groq.baseUrl,
+      model: process.env.LLM_MODEL || preset?.model || FREE_CLOUD_PRESETS.groq.model,
+      hasApiKey: Boolean(apiKey),
+    };
+  }
+
+  return {
+    provider: "ollama",
+    baseUrl: DEFAULT_BASE_URL,
+    model: DEFAULT_MODEL,
+    hasApiKey: false,
+  };
+}
+
 export async function checkLlmHealth(baseUrl = DEFAULT_BASE_URL) {
+  const cfg = resolveProviderConfig();
+  if (cfg.provider === "openai-compat") {
+    return {
+      ok: cfg.hasApiKey,
+      provider: "openai-compat",
+      baseUrl: cfg.baseUrl,
+      models: [cfg.model],
+      defaultChatModel: cfg.model,
+      error: cfg.hasApiKey ? null : "Set LLM_API_KEY for 24/7 free-tier cloud inference.",
+    };
+  }
+
   try {
     const res = await fetch(`${baseUrl.replace(/\/$/, "")}/api/tags`, {
       signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) {
-      return { ok: false, baseUrl, models: [], error: `HTTP ${res.status}` };
+      return {
+        ok: false,
+        provider: "ollama",
+        baseUrl,
+        models: [],
+        defaultChatModel: DEFAULT_MODEL,
+        error: `HTTP ${res.status}`,
+      };
     }
     const data = await res.json();
     const models = Array.isArray(data.models) ? data.models.map((m) => m.name) : [];
-    return { ok: true, baseUrl, models };
+    const chatModels = models.filter((m) => !isEmbeddingModel(m));
+    return {
+      ok: true,
+      provider: "ollama",
+      baseUrl,
+      models: chatModels.length > 0 ? chatModels : models,
+      defaultChatModel: pickDefaultChatModel(models, DEFAULT_MODEL),
+    };
   } catch (err) {
     return {
       ok: false,
+      provider: "ollama",
       baseUrl,
       models: [],
+      defaultChatModel: DEFAULT_MODEL,
       error: err instanceof Error ? err.message : String(err),
     };
   }
@@ -27,13 +101,43 @@ export async function chatCompletion({
   model = DEFAULT_MODEL,
   baseUrl = DEFAULT_BASE_URL,
   temperature = 0.2,
+  provider = null,
+  apiKey = process.env.LLM_API_KEY || "",
 }) {
-  const endpoint = `${baseUrl.replace(/\/$/, "")}/api/chat`;
+  const cfg = resolveProviderConfig();
+  const activeProvider = provider || cfg.provider;
+  const activeBaseUrl = (baseUrl || cfg.baseUrl).replace(/\/$/, "");
+  const activeModel = model || cfg.model;
+
+  if (activeProvider === "openai-compat") {
+    const endpoint = `${activeBaseUrl}/chat/completions`;
+    const headers = { "Content-Type": "application/json" };
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: activeModel,
+        messages,
+        temperature,
+        response_format: { type: "json_object" },
+      }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`Cloud LLM error (${res.status}): ${text.slice(0, 200)}`);
+    }
+    const data = await res.json();
+    return data.choices?.[0]?.message?.content ?? "";
+  }
+
+  const endpoint = `${activeBaseUrl}/api/chat`;
   const res = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      model,
+      model: activeModel,
       messages,
       stream: false,
       format: "json",

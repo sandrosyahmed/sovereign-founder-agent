@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: sovereign-founder-agent
+    runtime: docker
+    plan: free
+    envVars:
+      - key: PORT
+        value: "7860"
+      - key: LLM_PRESET
+        value: "groq"
+      - key: LLM_API_KEY
+        sync: false
+      - key: AGENT_PASSCODE
+        generateValue: true

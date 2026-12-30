@@ -39,6 +39,21 @@ Runs 100% locally with **Ollama** (or any OpenAI-compatible local server like LM
    node ./bin/agent.mjs start --mode engineering --workspace ./demo-app --mock
    ```
 
+## 24/7 Always-Online \$0 Cloud Hosting
+
+Host the Control Center 24/7 (works even when your PC is turned off) using **Hugging Face Spaces (Free Docker)** or **Render Free Tier** paired with a free-tier OpenAI-compatible API (**Groq**, **Google Gemini Free Tier**, or **OpenRouter `:free`**):
+
+### Hugging Face Spaces (Free 24/7 Docker)
+1. Create a new **Docker Space** on [huggingface.co/new-space](https://huggingface.co/new-space) and connect this repository (the included `Dockerfile` exposes port `7860` automatically).
+2. In **Space Settings → Variables and secrets**, add:
+   - `LLM_PRESET` = `groq` (or `gemini` or `openrouter`)
+   - `LLM_API_KEY` = your free-tier key (from Groq Console, Google AI Studio, or OpenRouter)
+   - `AGENT_PASSCODE` = your private passcode to lock down your public URL
+
+### Render Free Tier (1-Click Blueprint)
+1. Connect `sandrosyahmed/sovereign-founder-agent` on [render.com](https://render.com) — `render.yaml` configures a free Docker web service automatically.
+2. Set `LLM_API_KEY` in the Render dashboard.
+
 ## Run Tests
 
 ```bash
