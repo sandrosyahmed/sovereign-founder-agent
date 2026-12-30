@@ -4,7 +4,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SovereignAgentSession } from "../src/agent.mjs";
+import {
+  FREE_CLOUD_PRESETS,
+  isEmbeddingModel,
+  pickDefaultChatModel,
+} from "../src/llm-client.mjs";
 import { resolveSafePath } from "../src/tools.mjs";
+
+test("filters embedding models when picking default Ollama chat model", () => {
+  assert.equal(isEmbeddingModel("nomic-embed-text:latest"), true);
+  assert.equal(isEmbeddingModel("qwen2.5:3b"), false);
+  assert.equal(
+    pickDefaultChatModel(["nomic-embed-text:latest", "qwen2.5:3b"]),
+    "qwen2.5:3b",
+  );
+  assert.ok(FREE_CLOUD_PRESETS.groq.baseUrl.includes("groq.com"));
+  assert.ok(FREE_CLOUD_PRESETS.gemini.baseUrl.includes("googleapis.com"));
+});
 
 test("resolveSafePath blocks path traversal outside workspace", () => {
   const ws = path.join(os.tmpdir(), "sovereign-sandbox-check");
