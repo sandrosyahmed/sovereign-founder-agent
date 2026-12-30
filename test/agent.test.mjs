@@ -85,6 +85,28 @@ test("engineering mode researches, pauses at Decision Gate, and writes approved 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
+test("stateless fromSnapshot resumes mock Decision Gates cleanly across serverless calls", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sovereign-snap-"));
+  const s1Session = new SovereignAgentSession({
+    mode: "engineering",
+    workspaceDir: tmpDir,
+    mock: true,
+  });
+  const s1 = await s1Session.start("Build a stateless serverless test");
+  assert.equal(s1.pendingGate.kind, "decision");
+
+  const s2Session = SovereignAgentSession.fromSnapshot(s1.snapshot);
+  const s2 = await s2Session.resolveDecision({ approved: true, choice: s1.pendingGate.options[0] });
+  assert.equal(s2.pendingGate.kind, "approve_write");
+
+  const s3Session = SovereignAgentSession.fromSnapshot(s2.snapshot);
+  const s3 = await s3Session.resolveDecision({ approved: true, choice: "Approve Write" });
+  assert.equal(s3.status, "done");
+  assert.ok(fs.existsSync(path.join(tmpDir, "PROJECT_SPEC.md")));
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
 test("business mode writes BUSINESS_PLAN.md after founder decision approval", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sovereign-biz-"));
   const session = new SovereignAgentSession({

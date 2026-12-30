@@ -68,3 +68,58 @@ export async function createGitHubIssue(
   const issue = await res.json();
   return { url: issue.html_url, number: issue.number, title: issue.title };
 }
+
+export async function publishFilesToGitHub(
+  { repoName, description = "Built with Sovereign Founder Agent", files = [], isPrivate = false },
+  { token = process.env.GITHUB_TOKEN || "" } = {},
+) {
+  if (!token) {
+    throw new Error("GITHUB_TOKEN is required to publish repositories to GitHub. Add GITHUB_TOKEN in Vercel Environment Variables.");
+  }
+  const cleanName = String(repoName || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!cleanName) throw new Error("Provide a valid repository name.");
+
+  const userRes = await fetch(`${GH_API}/user`, { headers: ghHeaders(token) });
+  if (!userRes.ok) throw new Error(`GitHub auth failed (HTTP ${userRes.status})`);
+  const user = await userRes.json();
+  const owner = user.login;
+
+  const createRes = await fetch(`${GH_API}/user/repos`, {
+    method: "POST",
+    headers: ghHeaders(token),
+    body: JSON.stringify({ name: cleanName, description, private: isPrivate, auto_init: false }),
+  });
+  if (!createRes.ok && createRes.status !== 422) {
+    const err = await createRes.text();
+    throw new Error(`Failed to create repo (${createRes.status}): ${err.slice(0, 160)}`);
+  }
+
+  const pushed = [];
+  for (const f of files) {
+    const contentB64 = Buffer.from(f.content || "", "utf8").toString("base64");
+    const putRes = await fetch(
+      `${GH_API}/repos/${owner}/${cleanName}/contents/${encodeURIComponent(f.path)}`,
+      {
+        method: "PUT",
+        headers: ghHeaders(token),
+        body: JSON.stringify({
+          message: `feat: publish ${f.path} via Sovereign Founder Agent`,
+          content: contentB64,
+        }),
+      },
+    );
+    if (putRes.ok) pushed.push(f.path);
+  }
+
+  return {
+    repoUrl: `https://github.com/${owner}/${cleanName}`,
+    owner,
+    repoName: cleanName,
+    filesPushed: pushed,
+  };
+}

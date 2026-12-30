@@ -6,6 +6,8 @@ import { SovereignAgentSession } from "./agent.mjs";
 import { checkLlmHealth, resolveProviderConfig } from "./llm-client.mjs";
 import { addMemoryFact, loadMemory } from "./memory.mjs";
 import { listWorkspaceFiles } from "./tools.mjs";
+import { publishFilesToGitHub } from "./github-tool.mjs";
+import { publishFilesToGitHub } from "./github-tool.mjs";
 import { startTelegramBridge } from "./telegram-bot.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -145,6 +147,42 @@ export function startControlCenter({
         const state = await activeSession.start(body.goal || "Build a new software tool");
         broadcastState(state);
         sendJson(res, 200, state);
+        return;
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/publish") {
+        const body = await readBody(req);
+        const ws = activeSession?.workspaceDir || resolvedDefaultWs;
+        let files = Array.isArray(body.files) ? body.files : [];
+        if (files.length === 0) {
+          files = listWorkspaceFiles(ws)
+            .filter((f) => !f.endsWith("/"))
+            .map((name) => ({ path: name, content: fs.readFileSync(path.join(ws, name), "utf8") }));
+        }
+        const result = await publishFilesToGitHub({
+          repoName: body.repoName,
+          description: body.description,
+          files,
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/publish") {
+        const body = await readBody(req);
+        const ws = activeSession?.workspaceDir || resolvedDefaultWs;
+        let files = Array.isArray(body.files) ? body.files : [];
+        if (files.length === 0) {
+          files = listWorkspaceFiles(ws)
+            .filter((f) => !f.endsWith("/"))
+            .map((name) => ({ path: name, content: fs.readFileSync(path.join(ws, name), "utf8") }));
+        }
+        const result = await publishFilesToGitHub({
+          repoName: body.repoName,
+          description: body.description,
+          files,
+        });
+        sendJson(res, 200, result);
         return;
       }
 

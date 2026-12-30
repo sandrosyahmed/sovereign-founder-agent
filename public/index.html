@@ -100,6 +100,14 @@
           <div class="side-card">
             <h3 class="side-title">Workspace Files</h3>
             <div id="filesList" style="color:#8b949e;font-size:12px;">No files yet.</div>
+            <div style="margin-top:12px;border-top:1px solid #21262d;padding-top:10px;">
+              <label for="repoNameInput">Publish Workspace to GitHub Repo</label>
+              <div style="display:flex;gap:6px;">
+                <input id="repoNameInput" placeholder="my-new-ai-project" />
+                <button id="publishBtn" class="sec">Publish</button>
+              </div>
+              <div id="publishStatus" style="font-size:11.5px;margin-top:6px;color:#8b949e;"></div>
+            </div>
           </div>
 
           <div class="side-card">
@@ -130,7 +138,11 @@
       const filesList = document.getElementById("filesList");
       const memList = document.getElementById("memList");
       const memInput = document.getElementById("memInput");
+      const repoNameInput = document.getElementById("repoNameInput");
+      const publishBtn = document.getElementById("publishBtn");
+      const publishStatus = document.getElementById("publishStatus");
       let lastSnapshot = null;
+      const generatedFiles = new Map();
 
       function apiHeaders() {
         const h = { "Content-Type": "application/json" };
@@ -148,9 +160,10 @@
             fetch("/api/files", { headers: apiHeaders() }).then((r) => r.json()),
             fetch("/api/memory", { headers: apiHeaders() }).then((r) => r.json()),
           ]);
+          const mergedFiles = [...new Set([...(fRes.files || []), ...generatedFiles.keys()])];
           filesList.innerHTML =
-            fRes.files && fRes.files.length > 0
-              ? fRes.files.map((f) => `<div class="file-item">${escapeHtml(f)}</div>`).join("")
+            mergedFiles.length > 0
+              ? mergedFiles.map((f) => `<div class="file-item">${escapeHtml(f)}</div>`).join("")
               : "Workspace is empty.";
 
           const items = [
@@ -206,6 +219,9 @@
       }
 
       async function sendDecision(approved, choice) {
+        if (approved && lastSnapshot?.pendingGate?.kind === "approve_write" && lastSnapshot.pendingGate.args?.path) {
+          generatedFiles.set(lastSnapshot.pendingGate.args.path, lastSnapshot.pendingGate.args.content || "");
+        }
         gateMount.innerHTML = `<div class="gate-box">Executing your decision...</div>`;
         const state = await fetch("/api/decide", {
           method: "POST",
@@ -214,6 +230,35 @@
         }).then((r) => r.json());
         renderState(state);
       }
+
+      publishBtn.addEventListener("click", async () => {
+        const repoName = repoNameInput.value.trim();
+        if (!repoName) {
+          publishStatus.style.color = "#f85149";
+          publishStatus.textContent = "Enter a repository name first.";
+          return;
+        }
+        publishBtn.disabled = true;
+        publishStatus.style.color = "#8b949e";
+        publishStatus.textContent = "Publishing to GitHub...";
+        try {
+          const files = Array.from(generatedFiles.entries()).map(([path, content]) => ({ path, content }));
+          const res = await fetch("/api/publish", {
+            method: "POST",
+            headers: apiHeaders(),
+            body: JSON.stringify({ repoName, files }),
+          }).then((r) => r.json());
+          if (res.error) {
+            publishStatus.style.color = "#f85149";
+            publishStatus.textContent = res.error;
+          } else {
+            publishStatus.style.color = "#3fb950";
+            publishStatus.innerHTML = `Published! <a href="${escapeHtml(res.repoUrl)}" target="_blank" style="color:#58a6ff;">${escapeHtml(res.repoUrl)}</a>`;
+          }
+        } finally {
+          publishBtn.disabled = false;
+        }
+      });
 
       startBtn.addEventListener("click", async () => {
         startBtn.disabled = true;

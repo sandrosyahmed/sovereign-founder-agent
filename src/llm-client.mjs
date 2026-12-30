@@ -155,9 +155,9 @@ export async function chatCompletion({
 }
 
 export function createMockLlm() {
-  let step = 0;
   return async ({ messages }) => {
-    step += 1;
+    const assistantTurns = messages.filter((m) => m.role === "assistant").length;
+    const step = assistantTurns + 1;
     const userGoal =
       messages.find((m) => m.role === "user")?.content ?? "Build a new tool";
     const isBusiness = messages[0]?.content?.includes("Business Co-Founder");
@@ -211,7 +211,7 @@ export function createMockLlm() {
       action: "final_answer",
       args: {
         summary:
-          "Completed research, aligned on your decision gate, and created the initial deliverable in your workspace. Ready for the next milestone whenever you are!",
+          "Completed research, aligned on your decision gate, and created the deliverable in your workspace. Click 'Publish to GitHub' (with GITHUB_TOKEN set) to push it straight to a GitHub repo!",
       },
     });
   };
